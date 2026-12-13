@@ -1,4 +1,4 @@
-name: Deploy Photo Studio PWA
+name: Photo Studio - Check and Deploy
 
 on:
   push:
@@ -7,11 +7,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
+  group: photo-studio-pages
   cancel-in-progress: true
 
 jobs:
@@ -19,14 +20,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Check JavaScript syntax
         run: |
           node --check app.js
           node --check sw.js
-      - name: Validate PWA manifest
+      - name: Run PWA smoke tests
+        run: node --test tests/smoke.test.cjs
+      - name: Validate manifest JSON
         run: python3 -c "import json; json.load(open('manifest.webmanifest', encoding='utf-8'))"
-      - name: Check whitespace errors
+      - name: Check patch whitespace
         run: git diff --check
 
   deploy:
@@ -37,15 +40,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Configure Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Upload site
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/configure-pages@v6
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v5
         with:
           path: .
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

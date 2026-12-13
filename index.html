@@ -52,15 +52,26 @@
           <p class="fine-print">小さな範囲向けです。複雑な模様や大きな対象はきれいに消えない場合があります。</p>
         </div>
         <div class="tool-controls" id="expandControls" hidden>
-          <div class="choice-row" role="group" aria-label="拡張量"><button class="choice-button" data-expand="1.12">少し</button><button class="choice-button selected" data-expand="1.24">標準</button><button class="choice-button" data-expand="1.38">大きく</button></div>
+          <div class="control-caption">拡張方法</div>
+          <div class="choice-row two-choice-row" role="group" aria-label="拡張方法">
+            <button class="choice-button selected" data-expand-mode="mirror">自然に反転</button>
+            <button class="choice-button" data-expand-mode="soft">ソフト背景</button>
+          </div>
+          <div class="control-caption">拡張量</div>
+          <div class="choice-row" role="group" aria-label="拡張量">
+            <button class="choice-button" data-expand="1.12">少し</button>
+            <button class="choice-button selected" data-expand="1.24">標準</button>
+            <button class="choice-button" data-expand="1.34">大きく</button>
+          </div>
           <button class="primary-button full-button" id="applyExpandButton">背景を拡張</button>
-          <p class="fine-print">周辺色をぼかして延長する方式です。新しい風景や物体を生成する機能ではありません。</p>
+          <p class="fine-print">周辺画素の反転またはぼかしで延長します。新しい風景を生成するAI機能ではありません。</p>
         </div>
         <div class="tool-controls" id="reframeControls" hidden>
-          <label class="range-control"><span>左右の視点</span><input type="range" id="reframeX" min="-100" max="100" value="0"><output id="reframeXValue">0</output></label>
-          <label class="range-control"><span>上下の視点</span><input type="range" id="reframeY" min="-100" max="100" value="0"><output id="reframeYValue">0</output></label>
+          <label class="range-control"><span>左右の調整</span><input type="range" id="reframeX" min="-100" max="100" value="0"><output id="reframeXValue">0</output></label>
+          <label class="range-control"><span>上下の調整</span><input type="range" id="reframeY" min="-100" max="100" value="0"><output id="reframeYValue">0</output></label>
+          <label class="range-control"><span>遠近感</span><input type="range" id="perspectiveRange" min="0" max="100" value="42"><output id="perspectiveValue">42</output></label>
           <div class="control-row"><button class="secondary-button" id="cancelReframeButton">戻す</button><button class="primary-button" id="applyReframeButton">適用</button></div>
-          <p class="fine-print">2Dの遠近変形です。写真に写っていない場所や、撮影時の3D視点は復元できません。</p>
+          <p class="fine-print">写真全体を変形する2D調整です。撮影位置の変更や3D視点の復元ではありません。</p>
         </div>
       </section>
       <footer class="bottom-area">

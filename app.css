@@ -52,6 +52,8 @@ button:disabled { opacity: .38; cursor: default; }
 .control-row > button { flex: 1; }
 .fine-print { margin: 0; color: #8f929b; font-size: 10px; line-height: 1.45; }
 .choice-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.two-choice-row { grid-template-columns: repeat(2,1fr); }
+.control-caption { color: #aeb1bb; font-size: 10px; }
 .choice-button { min-height: 38px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.06); color: #d8dae0; font-size: 12px; }
 .choice-button.selected { border-color: rgba(10,132,255,.7); background: rgba(10,132,255,.18); color: #cbe5ff; }
 .full-button { width: 100%; }
