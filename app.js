@@ -10,7 +10,7 @@
   const el = (id) => document.getElementById(id);
   const photoCanvas = el("photoCanvas");
   const maskCanvas = el("maskCanvas");
-  const photoCtx = photoCanvas.getContext("2d", { willReadFrequently: true });
+  const photoCtx = photoCanvas.getContext("2d");
   const maskCtx = maskCanvas.getContext("2d", { willReadFrequently: true });
 
   const state = {
@@ -29,8 +29,26 @@
     undoStack: [],
     redoStack: [],
     busy: false,
-    fileName: "photo"
+    fileName: "photo",
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    previewToken: 0,
+    isPanning: false,
+    panPointerId: null,
+    panLastX: 0,
+    panLastY: 0,
+    isPinching: false,
+    isComparing: false
   };
+
+  const gesturePointers = new Map();
+  let pinchStartDistance = 0;
+  let pinchStartZoom = 1;
+  let pinchStartPanX = 0;
+  let pinchStartPanY = 0;
+  let pinchStartCenterX = 0;
+  let pinchStartCenterY = 0;
 
   function setStatus(message) {
     el("statusLine").textContent = message;
@@ -59,6 +77,12 @@
     el("resetButton").disabled = !hasImage || state.busy;
     el("exportButton").disabled = !hasImage || state.busy;
     el("applyReframeButton").disabled = !hasImage || !state.preview || state.busy;
+    ["zoomOutButton", "zoomInButton", "zoomFitButton"].forEach((id) => {
+      el(id).disabled = !hasImage || state.busy;
+    });
+    el("zoomOutButton").disabled = !hasImage || state.busy || state.zoom <= 1;
+    el("zoomInButton").disabled = !hasImage || state.busy || state.zoom >= 3;
+    el("zoomFitButton").textContent = Math.round(state.zoom * 100) + "%";
     document.querySelectorAll(".tool-button").forEach((button) => {
       button.disabled = !hasImage || state.busy;
     });
@@ -148,15 +172,19 @@
   function updateCanvasLayout() {
     if (!state.base || el("canvasWrap").hidden) return;
     const stage = el("stage");
-    const availableWidth = Math.max(1, stage.clientWidth - 20);
-    const availableHeight = Math.max(1, stage.clientHeight - 20);
+    const availableWidth = Math.max(1, stage.clientWidth - 28);
+    const availableHeight = Math.max(1, stage.clientHeight - 28);
     const scale = Math.min(availableWidth / state.base.width, availableHeight / state.base.height);
     const cssWidth = Math.max(1, Math.floor(state.base.width * scale));
     const cssHeight = Math.max(1, Math.floor(state.base.height * scale));
-    [photoCanvas, maskCanvas].forEach((canvas) => {
-      canvas.style.width = cssWidth + "px";
-      canvas.style.height = cssHeight + "px";
+    [photoCanvas, maskCanvas].forEach((item) => {
+      item.style.width = cssWidth + "px";
+      item.style.height = cssHeight + "px";
+      item.style.transform =
+        "translate(calc(-50% + " + state.panX + "px), calc(-50% + " + state.panY + "px)) scale(" + state.zoom + ")";
     });
+    stage.classList.toggle("is-zoomed", state.zoom > 1.01);
+    updateButtons();
   }
 
   function drawStage() {
@@ -176,13 +204,170 @@
     maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
   }
 
+  function gesturePointerDown(event) {
+    if (event.pointerType !== "touch" || !state.base || state.busy) return;
+    if (event.target.closest && event.target.closest(".zoom-control, .canvas-caption")) return;
+    gesturePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (gesturePointers.size === 2) {
+      const points = Array.from(gesturePointers.values());
+      pinchStartDistance = Math.max(1, Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y));
+      pinchStartCenterX = (points[0].x + points[1].x) / 2;
+      pinchStartCenterY = (points[0].y + points[1].y) / 2;
+      pinchStartZoom = state.zoom;
+      pinchStartPanX = state.panX;
+      pinchStartPanY = state.panY;
+      state.isPinching = true;
+      state.isPanning = false;
+      state.painting = false;
+      state.lastPoint = null;
+      el("stage").classList.add("is-panning");
+      event.preventDefault();
+    }
+  }
+
+  function gesturePointerMove(event) {
+    if (!gesturePointers.has(event.pointerId)) return;
+    gesturePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!state.isPinching || gesturePointers.size < 2) return;
+    const points = Array.from(gesturePointers.values());
+    const distance = Math.max(1, Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y));
+    const centerX = (points[0].x + points[1].x) / 2;
+    const centerY = (points[0].y + points[1].y) / 2;
+    state.zoom = Math.max(1, Math.min(3, pinchStartZoom * distance / pinchStartDistance));
+    const stage = el("stage");
+    const fitWidth = Math.max(1, parseFloat(photoCanvas.style.width) || photoCanvas.getBoundingClientRect().width / state.zoom);
+    const fitHeight = Math.max(1, parseFloat(photoCanvas.style.height) || photoCanvas.getBoundingClientRect().height / state.zoom);
+    const maxX = Math.max(0, (fitWidth * state.zoom - stage.clientWidth) / 2 + 20);
+    const maxY = Math.max(0, (fitHeight * state.zoom - stage.clientHeight) / 2 + 20);
+    state.panX = Math.max(-maxX, Math.min(maxX, pinchStartPanX + centerX - pinchStartCenterX));
+    state.panY = Math.max(-maxY, Math.min(maxY, pinchStartPanY + centerY - pinchStartCenterY));
+    if (state.zoom <= 1.01) {
+      state.zoom = 1;
+      state.panX = 0;
+      state.panY = 0;
+    }
+    const transform = "translate(calc(-50% + " + state.panX + "px), calc(-50% + " + state.panY + "px)) scale(" + state.zoom + ")";
+    photoCanvas.style.transform = transform;
+    maskCanvas.style.transform = transform;
+    stage.classList.toggle("is-zoomed", state.zoom > 1.01);
+    el("zoomFitButton").textContent = Math.round(state.zoom * 100) + "%";
+    updateButtons();
+    event.preventDefault();
+  }
+
+  function gesturePointerEnd(event) {
+    if (!gesturePointers.has(event.pointerId)) return;
+    gesturePointers.delete(event.pointerId);
+    if (gesturePointers.size < 2) {
+      state.isPinching = false;
+      if (state.zoom <= 1.01) {
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        updateCanvasLayout();
+      }
+      el("stage").classList.remove("is-panning");
+    }
+  }
+
+  function showOriginalComparison() {
+    if (!state.base || !state.original || state.busy || state.isComparing) return;
+    state.isComparing = true;
+    const width = photoCanvas.width;
+    const height = photoCanvas.height;
+    photoCtx.save();
+    photoCtx.fillStyle = "#08090c";
+    photoCtx.fillRect(0, 0, width, height);
+    const scale = Math.min(width / state.original.width, height / state.original.height);
+    const drawWidth = state.original.width * scale;
+    const drawHeight = state.original.height * scale;
+    photoCtx.drawImage(
+      state.original,
+      (width - drawWidth) / 2,
+      (height - drawHeight) / 2,
+      drawWidth,
+      drawHeight
+    );
+    photoCtx.restore();
+    el("compareButton").classList.add("pressed");
+    el("compareButton").textContent = "オリジナル";
+  }
+
+  function hideOriginalComparison() {
+    if (!state.isComparing) return;
+    state.isComparing = false;
+    el("compareButton").classList.remove("pressed");
+    el("compareButton").textContent = "比較";
+    drawStage();
+  }
+
+  function setZoom(value) {
+    if (!state.base || state.busy) return;
+    state.zoom = Math.max(1, Math.min(3, Math.round(value * 4) / 4));
+    if (state.zoom <= 1) {
+      state.panX = 0;
+      state.panY = 0;
+    }
+    updateCanvasLayout();
+    updateButtons();
+  }
+
+  function beginPan(event) {
+    if (!state.base || state.busy || state.isPinching || state.tool === "cleanup" || state.zoom <= 1.01) return;
+    if (event.target.closest && event.target.closest(".zoom-control")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    state.isPanning = true;
+    state.panPointerId = event.pointerId;
+    state.panLastX = event.clientX;
+    state.panLastY = event.clientY;
+    try { el("stage").setPointerCapture(event.pointerId); } catch (error) { /* Optional pointer capture. */ }
+    el("stage").classList.add("is-panning");
+    event.preventDefault();
+  }
+
+  function movePan(event) {
+    if (!state.isPanning || event.pointerId !== state.panPointerId) return;
+    const deltaX = event.clientX - state.panLastX;
+    const deltaY = event.clientY - state.panLastY;
+    state.panLastX = event.clientX;
+    state.panLastY = event.clientY;
+    state.panX += deltaX;
+    state.panY += deltaY;
+
+    const stage = el("stage");
+    const rect = photoCanvas.getBoundingClientRect();
+    const maxX = Math.max(0, (rect.width - stage.clientWidth) / 2 + 20);
+    const maxY = Math.max(0, (rect.height - stage.clientHeight) / 2 + 20);
+    state.panX = Math.max(-maxX, Math.min(maxX, state.panX));
+    state.panY = Math.max(-maxY, Math.min(maxY, state.panY));
+    const transform = "translate(calc(-50% + " + state.panX + "px), calc(-50% + " + state.panY + "px)) scale(" + state.zoom + ")";
+    photoCanvas.style.transform = transform;
+    maskCanvas.style.transform = transform;
+    event.preventDefault();
+  }
+
+  function endPan(event) {
+    if (!state.isPanning || (event && event.pointerId !== state.panPointerId)) return;
+    state.isPanning = false;
+    state.panPointerId = null;
+    el("stage").classList.remove("is-panning");
+  }
+
   function setTool(tool) {
     if (!state.base || state.busy) return;
     state.tool = tool;
     state.preview = null;
+    state.previewToken += 1;
     clearMask();
+    const panel = el("toolPanel");
+    panel.classList.remove("is-changing");
+    void panel.offsetWidth;
+    panel.classList.add("is-changing");
+    requestAnimationFrame(() => panel.classList.remove("is-changing"));
     document.querySelectorAll(".tool-button").forEach((button) => {
-      button.classList.toggle("active", button.dataset.tool === tool);
+      const active = button.dataset.tool === tool;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
     });
     el("cleanupControls").hidden = tool !== "cleanup";
     el("expandControls").hidden = tool !== "expand";
@@ -279,13 +464,18 @@
       state.preview = null;
       state.undoStack = [];
       state.redoStack = [];
+      state.zoom = 1;
+      state.panX = 0;
+      state.panY = 0;
       state.fileName = (file.name || "photo").replace(/\.[^.]+$/, "") || "photo";
       el("emptyState").hidden = true;
       el("canvasWrap").hidden = false;
       el("toolPanel").hidden = false;
       document.querySelectorAll(".tool-button").forEach((button) => { button.disabled = false; });
       configureCanvases();
+      setZoom(1);
       setTool("cleanup");
+      el("canvasWrap").classList.add("is-visible");
       setStatus("読み込み完了 • " + width + " × " + height + " px");
       updateButtons();
     } catch (error) {
@@ -327,7 +517,7 @@
   }
 
   function startPaint(event) {
-    if (!state.base || state.tool !== "cleanup" || state.busy || event.button === 2) return;
+    if (!state.base || state.tool !== "cleanup" || state.busy || state.isPinching || gesturePointers.size > 1 || event.button === 2) return;
     event.preventDefault();
     maskCanvas.setPointerCapture(event.pointerId);
     state.painting = true;
@@ -336,7 +526,7 @@
   }
 
   function movePaint(event) {
-    if (!state.painting || !state.lastPoint) return;
+    if (state.isPinching || !state.painting || !state.lastPoint) return;
     event.preventDefault();
     const point = getCanvasPoint(event);
     paintSegment(state.lastPoint, point);
@@ -702,28 +892,29 @@
   function updateReframePreview() {
     if (!state.base || state.tool !== "reframe" || state.busy) return;
     if (previewFrame) cancelAnimationFrame(previewFrame);
+    const token = ++state.previewToken;
     state.preview = null;
     updateButtons();
     previewFrame = requestAnimationFrame(() => {
       previewFrame = 0;
+      if (token !== state.previewToken || state.tool !== "reframe" || state.busy) return;
       try {
-        // Render only a small preview while the user moves sliders.
-        const previewScale = Math.min(1, 1000 / Math.max(state.base.width, state.base.height));
-        const previewWidth = Math.max(1, Math.round(state.base.width * previewScale));
-        const previewHeight = Math.max(1, Math.round(state.base.height * previewScale));
-        const previewSource = makeCanvas(previewWidth, previewHeight);
+        const scale = Math.min(1, 1000 / Math.max(state.base.width, state.base.height));
+        const width = Math.max(1, Math.round(state.base.width * scale));
+        const height = Math.max(1, Math.round(state.base.height * scale));
+        const previewSource = makeCanvas(width, height);
         const previewContext = previewSource.getContext("2d");
-        if (!previewContext) throw new Error("プレビュー用Canvasを作成できませんでした。");
+        if (!previewContext) throw new Error("プレビューを作成できませんでした。");
         previewContext.imageSmoothingEnabled = true;
         previewContext.imageSmoothingQuality = "high";
-        previewContext.drawImage(state.base, 0, 0, previewWidth, previewHeight);
-
+        previewContext.drawImage(state.base, 0, 0, width, height);
         state.preview = createReframePreview(
           previewSource,
           state.reframeX,
           state.reframeY,
           state.reframePerspective
         );
+        if (token !== state.previewToken) return;
         drawStage();
         updateButtons();
       } catch (error) {
@@ -814,6 +1005,9 @@
     pushUndo();
     state.base = cloneCanvas(state.original);
     state.preview = null;
+    state.zoom = 1;
+    state.panX = 0;
+    state.panY = 0;
     state.undoStack = [];
     state.redoStack = [];
     clearMask();
@@ -923,6 +1117,33 @@
   el("redoButton").addEventListener("click", redo);
   el("resetButton").addEventListener("click", resetPhoto);
   el("exportButton").addEventListener("click", exportPhoto);
+  el("zoomOutButton").addEventListener("click", () => setZoom(state.zoom - 0.25));
+  el("zoomInButton").addEventListener("click", () => setZoom(state.zoom + 0.25));
+  el("zoomFitButton").addEventListener("click", () => setZoom(1));
+
+  const stage = el("stage");
+  stage.addEventListener("pointerdown", gesturePointerDown, true);
+  stage.addEventListener("pointermove", gesturePointerMove, true);
+  stage.addEventListener("pointerup", gesturePointerEnd);
+  stage.addEventListener("pointercancel", gesturePointerEnd);
+  stage.addEventListener("pointerdown", beginPan);
+  stage.addEventListener("pointermove", movePan);
+  stage.addEventListener("pointerup", endPan);
+  stage.addEventListener("pointercancel", endPan);
+  stage.addEventListener("lostpointercapture", endPan);
+
+  const compareButton = el("compareButton");
+  compareButton.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    try { compareButton.setPointerCapture(event.pointerId); } catch (error) { /* Optional pointer capture. */ }
+    showOriginalComparison();
+  });
+  compareButton.addEventListener("pointerup", hideOriginalComparison);
+  compareButton.addEventListener("pointercancel", hideOriginalComparison);
+  compareButton.addEventListener("lostpointercapture", hideOriginalComparison);
+  compareButton.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") hideOriginalComparison();
+  });
 
   document.querySelectorAll(".tool-button").forEach((button) => {
     button.addEventListener("click", () => setTool(button.dataset.tool));
@@ -979,6 +1200,26 @@
   maskCanvas.addEventListener("lostpointercapture", stopPaint);
 
   window.addEventListener("resize", updateCanvasLayout);
+  window.addEventListener("orientationchange", () => window.setTimeout(updateCanvasLayout, 120));
+  window.addEventListener("keydown", (event) => {
+    const tag = event.target && event.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || event.target.isContentEditable) return;
+    const command = event.metaKey || event.ctrlKey;
+    if (command && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    } else if (command && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      redo();
+    } else if (event.key === "Escape" && state.tool === "reframe") {
+      cancelReframe();
+    } else if (event.key === "+" || event.key === "=") {
+      setZoom(state.zoom + .25);
+    } else if (event.key === "-") {
+      setZoom(state.zoom - .25);
+    }
+  });
   window.addEventListener("online", () => setStatus("オンライン • 編集は引き続き端末内で行います"));
   window.addEventListener("offline", () => setStatus("オフライン • 保存済みのアプリを利用中"));
 

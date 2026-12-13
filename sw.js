@@ -1,4 +1,4 @@
-const CACHE_NAME = "photo-studio-shell-v3";
+const CACHE_NAME = "photo-studio-shell-v5";
 const CORE_ASSETS = [
   "./",
   "./index.html",

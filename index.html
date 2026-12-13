@@ -18,27 +18,37 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <button class="icon-button" id="helpButton" aria-label="使い方">?</button>
-      <div class="brand"><span class="brand-mark">◈</span><span>Photo Studio</span></div>
+      <div class="top-leading">
+        <button class="icon-button help-button" id="helpButton" aria-label="使い方">?</button>
+        <div class="top-title">
+          <span class="top-title-main">写真を編集</span>
+          <span class="top-title-sub">PHOTO STUDIO</span>
+        </div>
+      </div>
       <div class="top-actions">
-        <button class="icon-button" id="undoButton" aria-label="元に戻す" disabled>↶</button>
-        <button class="icon-button" id="redoButton" aria-label="やり直す" disabled>↷</button>
-        <button class="text-button" id="resetButton" disabled>リセット</button>
+        <button class="icon-button editor-control" id="undoButton" aria-label="元に戻す" disabled>↶</button>
+        <button class="icon-button editor-control" id="redoButton" aria-label="やり直す" disabled>↷</button>
+        <button class="text-button editor-control" id="resetButton" disabled>リセット</button>
       </div>
     </header>
     <main class="workspace">
       <section class="stage" id="stage" aria-label="写真編集エリア">
         <div class="empty-state" id="emptyState">
-          <div class="empty-icon">▧</div>
+          <div class="empty-icon-wrap"><div class="empty-icon">✳</div></div>
           <h1>写真を編集</h1>
-          <p>写真を選択して、編集を始めましょう。</p>
-          <button class="primary-button" id="chooseButton">写真を選択</button>
-          <span class="privacy-note">写真は端末内で処理されます</span>
+          <p>写真を選択して、クリエイティブに仕上げましょう。</p>
+          <button class="primary-button choose-button" id="chooseButton"><span class="button-symbol">＋</span> 写真を選択</button>
+          <div class="privacy-note"><span class="privacy-dot"></span> 写真はこのiPhone内で処理されます</div>
         </div>
         <div class="canvas-wrap" id="canvasWrap" hidden>
           <canvas id="photoCanvas" class="photo-canvas" aria-label="編集中の写真"></canvas>
           <canvas id="maskCanvas" class="mask-canvas" aria-label="消去範囲"></canvas>
-          <div class="stage-hint" id="stageHint" hidden></div>
+          <div class="zoom-control" id="zoomControls" aria-label="表示倍率">
+            <button class="zoom-button" id="zoomOutButton" aria-label="縮小">−</button>
+            <button class="zoom-value" id="zoomFitButton" aria-label="画面に合わせる">100%</button>
+            <button class="zoom-button" id="zoomInButton" aria-label="拡大">＋</button>
+          </div>
+          <button class="canvas-caption" id="compareButton" type="button" aria-label="長押ししてオリジナルと比較">比較</button>
         </div>
       </section>
       <section class="tool-panel" id="toolPanel" hidden>
@@ -48,8 +58,8 @@
         </div>
         <div class="tool-controls" id="cleanupControls">
           <label class="range-control"><span>ブラシサイズ</span><input type="range" id="brushRange" min="8" max="54" value="26"><output id="brushValue">26</output></label>
-          <div class="control-row"><button class="secondary-button" id="clearMaskButton">選択を消去</button><button class="primary-button" id="applyCleanupButton">消去を実行</button></div>
-          <p class="fine-print">小さな範囲向けです。複雑な模様や大きな対象はきれいに消えない場合があります。</p>
+          <div class="control-row"><button class="secondary-button" id="clearMaskButton">選択を解除</button><button class="primary-button" id="applyCleanupButton" disabled>消去する</button></div>
+          <p class="fine-print">対象を少しはみ出すように塗ると、輪郭を補間しやすくなります。</p>
         </div>
         <div class="tool-controls" id="expandControls" hidden>
           <div class="control-caption">拡張方法</div>
