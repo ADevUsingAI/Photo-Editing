@@ -83,36 +83,47 @@
     return copy;
   }
 
-  function pushUndo() {
-    if (!state.base) return;
+  function snapshotCurrent() {
+    if (!state.base) return null;
     const context = state.base.getContext("2d", { willReadFrequently: true });
-    state.undoStack.push(context.getImageData(0, 0, state.base.width, state.base.height));
+    return {
+      width: state.base.width,
+      height: state.base.height,
+      imageData: context.getImageData(0, 0, state.base.width, state.base.height)
+    };
+  }
+
+  function pushUndo() {
+    const snapshot = snapshotCurrent();
+    if (!snapshot) return;
+    state.undoStack.push(snapshot);
     if (state.undoStack.length > 3) state.undoStack.shift();
     state.redoStack = [];
     updateButtons();
   }
 
-  function restoreSnapshot(imageData) {
-    if (!state.base || !imageData) return;
-    const context = state.base.getContext("2d", { willReadFrequently: true });
-    context.putImageData(imageData, 0, 0);
+  function restoreSnapshot(snapshot) {
+    if (!snapshot) return;
+    const canvas = makeCanvas(snapshot.width, snapshot.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.putImageData(snapshot.imageData, 0, 0);
+    state.base = canvas;
     state.preview = null;
-    drawStage();
+    clearMask();
+    configureCanvases();
     updateButtons();
   }
 
   function undo() {
     if (!state.base || state.undoStack.length === 0 || state.busy) return;
-    const context = state.base.getContext("2d", { willReadFrequently: true });
-    state.redoStack.push(context.getImageData(0, 0, state.base.width, state.base.height));
+    state.redoStack.push(snapshotCurrent());
     restoreSnapshot(state.undoStack.pop());
     setStatus("1つ前の編集に戻しました");
   }
 
   function redo() {
     if (!state.base || state.redoStack.length === 0 || state.busy) return;
-    const context = state.base.getContext("2d", { willReadFrequently: true });
-    state.undoStack.push(context.getImageData(0, 0, state.base.width, state.base.height));
+    state.undoStack.push(snapshotCurrent());
     if (state.undoStack.length > 3) state.undoStack.shift();
     restoreSnapshot(state.redoStack.pop());
     setStatus("編集をやり直しました");
