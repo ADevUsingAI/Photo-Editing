@@ -279,7 +279,7 @@
       state.preview = null;
       state.undoStack = [];
       state.redoStack = [];
-      state.fileName = (file.name || "photo").replace(/\\.[^.]+$/, "") || "photo";
+      state.fileName = (file.name || "photo").replace(/\.[^.]+$/, "") || "photo";
       el("emptyState").hidden = true;
       el("canvasWrap").hidden = false;
       el("toolPanel").hidden = false;
@@ -702,13 +702,24 @@
   function updateReframePreview() {
     if (!state.base || state.tool !== "reframe" || state.busy) return;
     if (previewFrame) cancelAnimationFrame(previewFrame);
+    state.preview = null;
+    updateButtons();
     previewFrame = requestAnimationFrame(() => {
       previewFrame = 0;
       try {
-        state.preview = createReframePreview(state.base, state.reframeX, state.reframeY, state.reframePerspective);
+        state.preview = createReframePreview(
+          state.base,
+          state.reframeX,
+          state.reframeY,
+          state.reframePerspective
+        );
         drawStage();
+        updateButtons();
       } catch (error) {
         console.error(error);
+        state.preview = null;
+        drawStage();
+        updateButtons();
         setStatus("プレビューを作成できませんでした");
       }
     });
@@ -762,6 +773,7 @@
     el("reframeXValue").textContent = "0";
     el("reframeYValue").textContent = "0";
     drawStage();
+    updateButtons();
     setStatus("リフレームを取り消しました");
   }
 
@@ -897,7 +909,7 @@
 
   document.querySelectorAll(".choice-button[data-expand]").forEach((button) => {
     button.addEventListener("click", () => {
-      document.querySelectorAll(".choice-button").forEach((item) => item.classList.remove("selected"));
+      document.querySelectorAll(".choice-button[data-expand]").forEach((item) => item.classList.remove("selected"));
       button.classList.add("selected");
       state.expandFactor = Number(button.dataset.expand);
     });
