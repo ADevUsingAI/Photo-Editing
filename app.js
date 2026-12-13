@@ -707,8 +707,19 @@
     previewFrame = requestAnimationFrame(() => {
       previewFrame = 0;
       try {
+        // Render only a small preview while the user moves sliders.
+        const previewScale = Math.min(1, 1000 / Math.max(state.base.width, state.base.height));
+        const previewWidth = Math.max(1, Math.round(state.base.width * previewScale));
+        const previewHeight = Math.max(1, Math.round(state.base.height * previewScale));
+        const previewSource = makeCanvas(previewWidth, previewHeight);
+        const previewContext = previewSource.getContext("2d");
+        if (!previewContext) throw new Error("プレビュー用Canvasを作成できませんでした。");
+        previewContext.imageSmoothingEnabled = true;
+        previewContext.imageSmoothingQuality = "high";
+        previewContext.drawImage(state.base, 0, 0, previewWidth, previewHeight);
+
         state.preview = createReframePreview(
-          state.base,
+          previewSource,
           state.reframeX,
           state.reframeY,
           state.reframePerspective
@@ -745,19 +756,39 @@
     }, 35);
   }
 
-  function applyReframe() {
+  async function applyReframe() {
     if (!state.base || !state.preview || state.busy) return;
-    pushUndo();
-    state.base = state.preview;
-    state.preview = null;
-    configureCanvases();
-    el("reframeX").value = "0";
-    el("reframeY").value = "0";
-    state.reframeX = 0;
-    state.reframeY = 0;
-    el("reframeXValue").textContent = "0";
-    el("reframeYValue").textContent = "0";
-    setStatus("リフレームを適用しました");
+    showBusy("リフレームを適用しています");
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    try {
+      // Recompute from the original working canvas so the exported image keeps its full editing resolution.
+      const transformed = createReframePreview(
+        state.base,
+        state.reframeX,
+        state.reframeY,
+        state.reframePerspective
+      );
+      pushUndo();
+      state.base = transformed;
+      state.preview = null;
+      configureCanvases();
+
+      state.reframeX = 0;
+      state.reframeY = 0;
+      state.reframePerspective = 42;
+      el("reframeX").value = "0";
+      el("reframeY").value = "0";
+      el("perspectiveRange").value = "42";
+      el("reframeXValue").textContent = "0";
+      el("reframeYValue").textContent = "0";
+      el("perspectiveValue").textContent = "42";
+      setStatus("リフレームを適用しました");
+    } catch (error) {
+      console.error(error);
+      alert(error && error.message ? error.message : "リフレームに失敗しました。");
+    } finally {
+      hideBusy();
+    }
   }
 
   function cancelReframe() {
