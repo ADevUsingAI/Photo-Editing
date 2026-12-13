@@ -732,8 +732,9 @@
       return;
     }
     navigator.serviceWorker.register("./sw.js")
+      .then(() => navigator.serviceWorker.ready)
       .then(() => {
-        setStatus("アプリを準備しました • オフライン対応");
+        setStatus("アプリ本体の保存完了 • オフライン対応");
         if (navigator.storage && navigator.storage.persist) {
           navigator.storage.persist().catch(() => false);
         }
