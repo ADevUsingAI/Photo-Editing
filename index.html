@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Photo Studio">
+  <meta name="description" content="iPhone向けのオフライン写真編集PWA">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./app.css">
+  <title>Photo Studio</title>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="icon-button" id="helpButton" aria-label="使い方">?</button>
+      <div class="brand"><span class="brand-mark">◈</span><span>Photo Studio</span></div>
+      <div class="top-actions">
+        <button class="icon-button" id="undoButton" aria-label="元に戻す" disabled>↶</button>
+        <button class="icon-button" id="redoButton" aria-label="やり直す" disabled>↷</button>
+        <button class="text-button" id="resetButton" disabled>リセット</button>
+      </div>
+    </header>
+    <main class="workspace">
+      <section class="stage" id="stage" aria-label="写真編集エリア">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">▧</div>
+          <h1>写真を編集</h1>
+          <p>写真を選択して、編集を始めましょう。</p>
+          <button class="primary-button" id="chooseButton">写真を選択</button>
+          <span class="privacy-note">写真は端末内で処理されます</span>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap" hidden>
+          <canvas id="photoCanvas" class="photo-canvas" aria-label="編集中の写真"></canvas>
+          <canvas id="maskCanvas" class="mask-canvas" aria-label="消去範囲"></canvas>
+          <div class="stage-hint" id="stageHint" hidden></div>
+        </div>
+      </section>
+      <section class="tool-panel" id="toolPanel" hidden>
+        <div class="tool-heading">
+          <div><h2 id="toolTitle">クリーンアップ</h2><p id="toolDescription">消したいものを指でなぞってください。</p></div>
+          <span class="local-badge"><span></span>端末内処理</span>
+        </div>
+        <div class="tool-controls" id="cleanupControls">
+          <label class="range-control"><span>ブラシサイズ</span><input type="range" id="brushRange" min="8" max="54" value="26"><output id="brushValue">26</output></label>
+          <div class="control-row"><button class="secondary-button" id="clearMaskButton">選択を消去</button><button class="primary-button" id="applyCleanupButton">消去を実行</button></div>
+          <p class="fine-print">小さな範囲向けです。複雑な模様や大きな対象はきれいに消えない場合があります。</p>
+        </div>
+        <div class="tool-controls" id="expandControls" hidden>
+          <div class="choice-row" role="group" aria-label="拡張量"><button class="choice-button" data-expand="1.12">少し</button><button class="choice-button selected" data-expand="1.24">標準</button><button class="choice-button" data-expand="1.38">大きく</button></div>
+          <button class="primary-button full-button" id="applyExpandButton">背景を拡張</button>
+          <p class="fine-print">周辺色をぼかして延長する方式です。新しい風景や物体を生成する機能ではありません。</p>
+        </div>
+        <div class="tool-controls" id="reframeControls" hidden>
+          <label class="range-control"><span>左右の視点</span><input type="range" id="reframeX" min="-100" max="100" value="0"><output id="reframeXValue">0</output></label>
+          <label class="range-control"><span>上下の視点</span><input type="range" id="reframeY" min="-100" max="100" value="0"><output id="reframeYValue">0</output></label>
+          <div class="control-row"><button class="secondary-button" id="cancelReframeButton">戻す</button><button class="primary-button" id="applyReframeButton">適用</button></div>
+          <p class="fine-print">2Dの遠近変形です。写真に写っていない場所や、撮影時の3D視点は復元できません。</p>
+        </div>
+      </section>
+      <footer class="bottom-area">
+        <div class="tool-dock" id="toolDock" aria-label="編集ツール">
+          <button class="tool-button active" data-tool="cleanup" disabled><span class="tool-icon">✧</span><span>クリーンアップ</span></button>
+          <button class="tool-button" data-tool="expand" disabled><span class="tool-icon">⤢</span><span>拡張</span></button>
+          <button class="tool-button" data-tool="reframe" disabled><span class="tool-icon">◇</span><span>リフレーム</span></button>
+        </div>
+        <div class="bottom-actions"><div class="status-line" id="statusLine" role="status">初回読み込み後はオフラインで利用できます</div><button class="export-button" id="exportButton" disabled>書き出す <span>↑</span></button></div>
+      </footer>
+    </main>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <div class="busy-layer" id="busyLayer" hidden><div class="busy-card"><div class="spinner"></div><strong id="busyText">画像を処理しています</strong><span>アプリを閉じずにお待ちください</span></div></div>
+</body>
+</html>

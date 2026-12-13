@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Photo Studio - Offline Editor",
+  "short_name": "Photo Studio",
+  "description": "iPhone向けオフライン写真編集アプリ",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "icons": [
+    { "src": "./apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
